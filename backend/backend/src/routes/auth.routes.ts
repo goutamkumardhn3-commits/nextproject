@@ -5,6 +5,7 @@ import { z } from "zod";
 import User from "../models/user.model";
 import Session from "../models/session.model";
 import { verifyPassword } from "../lib/password";
+import { SESSION_COOKIE, sessionCookieOptions } from "../lib/session";
 
 const loginSchema = z.object({
   email: z.string().trim().email().max(254).transform((email) => email.toLowerCase()),
@@ -12,17 +13,10 @@ const loginSchema = z.object({
   rememberMe: z.boolean().default(false),
 });
 
-const SESSION_COOKIE = "enterprise_session";
 const SESSION_DURATION = 8 * 60 * 60 * 1000;
 const REMEMBERED_SESSION_DURATION = 30 * 24 * 60 * 60 * 1000;
 
 const authRouter = Router();
-const cookieOptions = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  path: "/",
-};
 
 authRouter.post("/login", async (req, res) => {
   const result = loginSchema.safeParse(req.body);
@@ -58,7 +52,7 @@ authRouter.post("/login", async (req, res) => {
     });
 
     res.cookie(SESSION_COOKIE, token, {
-      ...cookieOptions,
+      ...sessionCookieOptions,
       ...(result.data.rememberMe ? { maxAge: duration } : {}),
     });
 
@@ -89,7 +83,7 @@ authRouter.get("/me", async (req, res) => {
       .lean();
 
     if (!session) {
-      res.clearCookie(SESSION_COOKIE, cookieOptions);
+      res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
       res.status(401).json({ message: "Your session has expired." });
       return;
     }
@@ -97,7 +91,7 @@ authRouter.get("/me", async (req, res) => {
     const user = await User.findById(session.user).select("email role").lean();
     if (!user) {
       await Session.deleteOne({ _id: session._id });
-      res.clearCookie(SESSION_COOKIE, cookieOptions);
+      res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
       res.status(401).json({ message: "Your session is no longer valid." });
       return;
     }
@@ -118,7 +112,7 @@ authRouter.post("/logout", async (req, res) => {
       await Session.deleteOne({ tokenHash });
     }
 
-    res.clearCookie(SESSION_COOKIE, cookieOptions);
+    res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
     res.status(200).json({ message: "Signed out successfully." });
   } catch (error) {
     console.error("Logout failed:", error);

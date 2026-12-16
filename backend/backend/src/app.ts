@@ -4,6 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import authRouter from "./routes/auth.routes";
+import recordRouter from "./routes/record.routes";
 
 const app = express();
 
@@ -28,6 +29,7 @@ app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
 
 app.use("/api/auth", authRouter);
+app.use("/api/records", recordRouter);
 
 // Health check API
 app.get("/api/health", (req, res) => {
